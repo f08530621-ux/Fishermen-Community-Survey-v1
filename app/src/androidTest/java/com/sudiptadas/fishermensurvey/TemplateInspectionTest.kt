@@ -19,7 +19,8 @@ import java.io.FileOutputStream
 import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
-class TemplateInspectionTest {\n    // CI inspection run used to calibrate the real source-PDF overlay.
+class TemplateInspectionTest {
+    // CI inspection run used to calibrate the real source-PDF overlay.
     @Test
     fun renderSourceTemplateAndExportTextCoordinates() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
