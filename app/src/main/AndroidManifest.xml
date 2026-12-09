@@ -2,6 +2,8 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
     <application
+        android:icon="@drawable/ic_survey_logo"
+        android:roundIcon="@drawable/ic_survey_logo"
         android:allowBackup="false"
         android:label="Fishermen Survey"
         android:supportsRtl="true"

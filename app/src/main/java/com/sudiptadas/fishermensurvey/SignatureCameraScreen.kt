@@ -14,8 +14,12 @@ import androidx.camera.core.Preview
 import androidx.camera.core.ImageCapture.OutputFileOptions
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,11 +29,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -103,9 +115,20 @@ fun SignatureCameraScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Capture $roleLabel", style = MaterialTheme.typography.titleLarge)
-        Text("Write the signature in dark ink on clean white paper. Keep only the signature inside the camera frame, use even light, and avoid nearby text or borders.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            shape = RoundedCornerShape(19.dp)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                Icon(Icons.Filled.PhotoCamera, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("$roleLabel signature", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text("Use a real handwritten signature on white paper", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        Text("Keep the signature inside the frame. Use dark ink, even light and a clear background. Avoid nearby text, shadows and paper edges.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 18.sp)
         when {
             !hasPermission -> {
                 Spacer(Modifier.weight(1f))
@@ -121,10 +144,15 @@ fun SignatureCameraScreen(
                 Spacer(Modifier.weight(1f))
             }
             else -> {
-                AndroidView(factory = { previewView }, modifier = Modifier.weight(1f).fillMaxWidth())
+                AndroidView(
+                    factory = { previewView },
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .border(BorderStroke(2.dp, MaterialTheme.colorScheme.outlineVariant), RoundedCornerShape(24.dp))
+                )
                 if (!cameraReady) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).size(28.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f), enabled = !capturing) { Text("Cancel") }
+                    OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f).height(52.dp), enabled = !capturing, shape = RoundedCornerShape(15.dp)) { Text("Cancel") }
                     Button(
                         onClick = {
                             if (capturing) return@Button
@@ -148,9 +176,10 @@ fun SignatureCameraScreen(
                                 }
                             })
                         },
-                        modifier = Modifier.weight(1f),
-                        enabled = cameraReady && !capturing
-                    ) { Text(if (capturing) "Capturing…" else "Capture signature") }
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        enabled = cameraReady && !capturing,
+                        shape = RoundedCornerShape(15.dp)
+                    ) { Text(if (capturing) "Capturing…" else "Capture signature", fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -170,6 +199,7 @@ fun SignatureReviewScreen(
     var bitmap by remember(capturedFile) { mutableStateOf<android.graphics.Bitmap?>(null) }
     var sensitivity by remember(capturedFile) { mutableStateOf(0f) }
     var busy by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
     fun process() {
@@ -190,25 +220,35 @@ fun SignatureReviewScreen(
 
     LaunchedEffect(capturedFile) { process() }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Review $roleLabel", style = MaterialTheme.typography.titleLarge)
-        Text("The app crops real ink strokes and suppresses paper tone/shadows. Check that the cleaned image still matches the paper signature.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Color(0xFF16834A), modifier = Modifier.size(22.dp))
+            Text("Review cleaned signature", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+        Text("Confirm that the processed image remains a genuine representation of the paper signature. Retake it if any stroke has been lost or altered.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 18.sp)
         if (busy) {
             Spacer(Modifier.weight(1f))
             CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
             Text("Processing signature…", modifier = Modifier.align(Alignment.CenterHorizontally))
             Spacer(Modifier.weight(1f))
         } else if (bitmap != null) {
-            androidx.compose.material3.Surface(
+            Card(
                 modifier = Modifier.fillMaxWidth().weight(1f),
-                color = androidx.compose.ui.graphics.Color.White,
-                tonalElevation = 1.dp,
-                shape = MaterialTheme.shapes.medium
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = RoundedCornerShape(22.dp)
             ) {
-                Image(bitmap!!.asImageBitmap(), contentDescription = "Processed handwritten signature", modifier = Modifier.fillMaxSize().padding(12.dp), contentScale = ContentScale.Fit)
+                Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Processed preview", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Image(bitmap!!.asImageBitmap(), contentDescription = "Processed handwritten signature", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                }
             }
-            Text("Cleanup sensitivity", style = MaterialTheme.typography.labelLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Cleanup sensitivity", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                Text(sensitivity.toInt().toString(), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+            }
             Slider(value = sensitivity, onValueChange = { sensitivity = it }, valueRange = -15f..15f, steps = 29)
-            OutlinedButton(onClick = { process() }, modifier = Modifier.fillMaxWidth()) { Text("Apply adjustment") }
+            OutlinedButton(onClick = { process() }, modifier = Modifier.fillMaxWidth(), enabled = !saving, shape = RoundedCornerShape(14.dp)) { Text("Apply adjustment") }
         } else {
             Spacer(Modifier.weight(1f))
             Text(message ?: "No signature preview available.", color = MaterialTheme.colorScheme.error)
@@ -216,12 +256,18 @@ fun SignatureReviewScreen(
             Spacer(Modifier.weight(1f))
         }
         if (message != null && bitmap != null) Text(message!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f), enabled = !busy) { Text("Back") }
-            OutlinedButton(onClick = onRetake, modifier = Modifier.weight(1f), enabled = !busy) { Text("Retake") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            OutlinedButton(
+                onClick = onRetake,
+                modifier = Modifier.weight(1f).height(52.dp),
+                enabled = !busy && !saving,
+                shape = RoundedCornerShape(15.dp)
+            ) { Text("Retake") }
             Button(
                 onClick = {
                     val current = bitmap ?: return@Button
+                    if (saving) return@Button
+                    saving = true
                     val directory = File(context.filesDir, "signatures").apply { mkdirs() }
                     val saved = File(directory, "${roleLabel.lowercase().replace(' ', '_')}_${System.currentTimeMillis()}.png")
                     scope.launch {
@@ -230,12 +276,18 @@ fun SignatureReviewScreen(
                             onAccept(saved.absolutePath)
                         } catch (error: Exception) {
                             message = error.message ?: "Could not save the cleaned signature."
+                        } finally {
+                            saving = false
                         }
                     }
                 },
-                modifier = Modifier.weight(1f),
-                enabled = bitmap != null && !busy
-            ) { Text("Use signature") }
+                modifier = Modifier.weight(1f).height(52.dp),
+                enabled = bitmap != null && !busy && !saving,
+                shape = RoundedCornerShape(15.dp)
+            ) {
+                if (saving) CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                else Text("Use signature", fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

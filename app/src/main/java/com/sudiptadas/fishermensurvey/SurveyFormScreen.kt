@@ -1,6 +1,9 @@
 package com.sudiptadas.fishermensurvey
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -14,17 +17,32 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -45,14 +63,26 @@ fun SurveyFormScreen(
     onCaptureRespondent: () -> Unit,
     onCaptureInvestigator: () -> Unit,
     onGeneratePreview: () -> Unit,
-    validationMessage: String?
+    validationMessage: String?,
+    isGenerating: Boolean
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Socio-economic survey questionnaire", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text("Complete the questionnaire using the original two-page schedule. Fields not applicable to a respondent may be left blank.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("QUESTIONNAIRE · OFFLINE", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                Text("Socio-economic survey", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                Text("Complete the original schedule section by section. Fields not applicable to the respondent may remain blank.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, lineHeight = 18.sp)
+                Text("Required for PDF: respondent name · survey date · both signatures", color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Text("Tap a section to expand it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         SectionCard("Schedule details") {
             TextEntry(fields, "schedule_no", "Schedule No.", Modifier.fillMaxWidth(0.48f))
@@ -80,17 +110,7 @@ fun SurveyFormScreen(
 
         SectionCard("SECTION B · HOUSEHOLD MEMBERS DETAILS (Include Respondent)") {
             Text("Enter up to 10 members, including the respondent. Activity codes are listed below the table in the source questionnaire.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            (1..10).forEach { index ->
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Member $index", fontWeight = FontWeight.SemiBold)
-                    TextEntry(fields, "member_${index}_name", "Name of family member")
-                    PairInputs(fields, "member_${index}_relation", "Relation", "member_${index}_sex", "Sex", optionsSecond = listOf("Male", "Female"))
-                    PairInputs(fields, "member_${index}_age", "Age", "member_${index}_education", "Education")
-                    TextEntry(fields, "member_${index}_activity", "Activity code (1–10)", keyboardType = KeyboardType.Number)
-                    TextEntry(fields, "member_${index}_income", "Monthly income (Rs.)", keyboardType = KeyboardType.Number)
-                }
-                if (index < 10) androidx.compose.material3.HorizontalDivider()
-            }
+            (1..10).forEach { index -> MemberEntryCard(fields, index) }
             Text("Activity codes: 1 Fishing · 2 Fish Culture · 3 Fish Marketing · 4 Cultivation · 5 Agri/Casual Labour · 6 Net Making/Repair · 7 Handicraft/Cottage · 8 Domestic Affairs · 9 Student/Unemployed · 10 Other", style = MaterialTheme.typography.bodySmall)
         }
 
@@ -180,24 +200,145 @@ fun SurveyFormScreen(
             SignatureStatus("Investigator Signature", investigatorSignatureReady, onCaptureInvestigator)
         }
 
-        if (validationMessage != null) Text(validationMessage, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium)
-        Button(onClick = onGeneratePreview, modifier = Modifier.fillMaxWidth()) { Text("Preview two-page PDF") }
+        if (validationMessage != null) {
+            Surface(color = Color(0xFFFFEAE8), shape = RoundedCornerShape(15.dp)) {
+                Text(
+                    validationMessage,
+                    color = Color(0xFFB42318),
+                    modifier = Modifier.padding(13.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(21.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Ready to create the document?", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text("The preview checks the final black-and-white, two-page PDF before you save it.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Button(
+                    onClick = onGeneratePreview,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    enabled = !isGenerating,
+                    shape = RoundedCornerShape(15.dp)
+                ) {
+                    if (isGenerating) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                        Spacer(Modifier.width(9.dp))
+                        Text("Preparing PDF…")
+                    } else {
+                        Text("Preview two-page PDF", fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Filled.ArrowForward, contentDescription = null)
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(12.dp))
     }
 }
 
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
+    var expanded by remember(title) {
+        mutableStateOf(title == "Schedule details")
+    }
+    val sectionCode = if (title.startsWith("SECTION ")) title.substringAfter("SECTION ").substringBefore(" ·") else "START"
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shape = RoundedCornerShape(18.dp)
+        shape = RoundedCornerShape(20.dp)
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            androidx.compose.material3.HorizontalDivider()
-            content()
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(11.dp)
+            ) {
+                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(11.dp)) {
+                    Text(
+                        sectionCode,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, lineHeight = 19.sp)
+                    Text(
+                        if (expanded) "Tap to collapse" else "Tap to enter details",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = { expanded = !expanded }) {
+                    Icon(
+                        if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = if (expanded) "Collapse section" else "Expand section",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    content()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MemberEntryCard(fields: MutableMap<String, String>, index: Int) {
+    var expanded by remember(index) { mutableStateOf(index == 1) }
+    val memberName = fields["member_${index}_name"].orEmpty().trim()
+    Card(
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFD)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column {
+            Row(
+                Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Member $index", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                    Text(
+                        memberName.ifBlank { "Household member · optional" },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Icon(
+                    if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = if (expanded) "Collapse member" else "Expand member",
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 13.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TextEntry(fields, "member_${index}_name", "Name of family member")
+                    PairInputs(fields, "member_${index}_relation", "Relation", "member_${index}_sex", "Sex", optionsSecond = listOf("Male", "Female"))
+                    PairInputs(fields, "member_${index}_age", "Age", "member_${index}_education", "Education")
+                    TextEntry(fields, "member_${index}_activity", "Activity code (1–10)", keyboardType = KeyboardType.Number)
+                    TextEntry(fields, "member_${index}_income", "Monthly income (Rs.)", keyboardType = KeyboardType.Number)
+                }
+            }
         }
     }
 }
@@ -287,13 +428,36 @@ private fun MultiChoiceField(fields: MutableMap<String, String>, key: String, la
 
 @Composable
 private fun SignatureStatus(title: String, captured: Boolean, onCapture: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                Text(if (captured) "Signature captured and processed" else "Not captured", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Card(
+        colors = CardDefaults.cardColors(containerColor = if (captured) Color(0xFFEAF8F0) else MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, if (captured) Color(0xFFBCE7CC) else MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                color = if (captured) Color(0xFFD1F1DE) else MaterialTheme.colorScheme.primaryContainer,
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(
+                    if (captured) Icons.Filled.CheckCircle else Icons.Filled.PhotoCamera,
+                    contentDescription = null,
+                    tint = if (captured) Color(0xFF16834A) else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(10.dp).size(21.dp)
+                )
             }
-            TextButton(onClick = onCapture) { Text(if (captured) "Retake" else "Open camera") }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    if (captured) "Captured and processed" else "Required · use a real paper signature",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (captured) Color(0xFF16834A) else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            TextButton(onClick = onCapture) { Text(if (captured) "Retake" else "Capture") }
         }
     }
 }

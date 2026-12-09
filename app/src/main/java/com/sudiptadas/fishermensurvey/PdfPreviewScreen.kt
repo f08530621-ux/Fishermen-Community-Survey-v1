@@ -1,6 +1,8 @@
 package com.sudiptadas.fishermensurvey
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import android.graphics.pdf.PdfRenderer
 import android.graphics.Matrix
 import android.os.ParcelFileDescriptor
@@ -11,15 +13,25 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,9 +40,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -54,29 +69,88 @@ fun PdfPreviewScreen(
             loadingError = error.message ?: "Could not render the PDF preview."
         }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("PDF preview", style = MaterialTheme.typography.titleLarge)
-        Text(fileName, style = MaterialTheme.typography.bodyMedium)
-        Text("Black & white · 2 pages · No watermark", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.fillMaxSize().padding(horizontal = 15.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            shape = RoundedCornerShape(19.dp)
+        ) {
+            Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Filled.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Document ready for review", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                    Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+                Surface(color = Color.White.copy(alpha = .75f), shape = RoundedCornerShape(10.dp)) {
+                    Text("2 PAGES", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+        Text("Black and white · no watermark · original two-page layout", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
-            loadingError != null -> Text(loadingError!!, color = MaterialTheme.colorScheme.error)
-            pages.isEmpty() -> CircularProgressIndicator()
+            loadingError != null -> Surface(color = Color(0xFFFFEAE8), shape = RoundedCornerShape(14.dp)) {
+                Text(loadingError!!, color = Color(0xFFB42318), modifier = Modifier.padding(13.dp), style = MaterialTheme.typography.bodySmall)
+            }
+            pages.isEmpty() -> Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                CircularProgressIndicator()
+                Text("Rendering both PDF pages…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
             else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 itemsIndexed(pages) { index, page ->
-                    Card {
-                        Column(Modifier.padding(8.dp)) {
-                            Text("Page ${index + 1} of 2", style = MaterialTheme.typography.labelLarge)
-                            Image(page.asImageBitmap(), contentDescription = "PDF page ${index + 1}", modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        shape = RoundedCornerShape(17.dp)
+                    ) {
+                        Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text("PAGE ${index + 1}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                                Text("A4 · PORTRAIT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Image(
+                                page.asImageBitmap(),
+                                contentDescription = "PDF page ${index + 1}",
+                                modifier = Modifier.fillMaxWidth(),
+                                contentScale = ContentScale.FillWidth
+                            )
                         }
                     }
                 }
             }
         }
-        if (message != null) Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f), enabled = !saving) { Text("Back") }
-            Button(onClick = onSave, modifier = Modifier.weight(1f), enabled = pages.size == 2 && loadingError == null && !saving) {
-                if (saving) CircularProgressIndicator(strokeWidth = 2.dp) else Text("Save PDF")
+        if (message != null) {
+            val success = message.startsWith("Saved to") || message.startsWith("Previously saved")
+            Surface(
+                color = if (success) Color(0xFFE7F7EE) else Color(0xFFFFEAE8),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text(
+                    message,
+                    color = if (success) Color(0xFF147A43) else Color(0xFFB42318),
+                    modifier = Modifier.padding(12.dp),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            OutlinedButton(
+                onClick = onBack,
+                modifier = Modifier.weight(1f).height(52.dp),
+                enabled = !saving,
+                shape = RoundedCornerShape(15.dp)
+            ) { Text("Back to form") }
+            Button(
+                onClick = onSave,
+                modifier = Modifier.weight(1f).height(52.dp),
+                enabled = pages.size == 2 && loadingError == null && !saving,
+                shape = RoundedCornerShape(15.dp)
+            ) {
+                if (saving) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                else {
+                    Icon(Icons.Filled.ArrowDownward, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Save PDF", fontWeight = FontWeight.Bold)
+                }
             }
         }
     }

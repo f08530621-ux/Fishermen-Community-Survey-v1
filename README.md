@@ -1,5 +1,9 @@
 # Fishermen Community Survey — Native Android App
 
+## Interface refresh — version 1.1
+
+The Android interface now uses the supplied survey logo and a coordinated navy, blue, cyan and gold visual theme. The home screen provides a clear create-survey action, local document count, storage destination and offline/privacy information. Questionnaire sections and household-member entries use collapsible cards so the form is easier to navigate on a phone without removing source fields. Camera capture, signature review and PDF preview have consistent headers, clearer states and larger touch targets. PDF content remains the original monochrome two-page layout.
+
 A Kotlin / Jetpack Compose Android application for filling the supplied **Socio-economic Survey Questionnaire of Fishermen Community** and generating an offline, black-and-white, two-page PDF.
 
 Repository: <https://github.com/f08530621-ux/Fishermen-Community-Survey-v1>
