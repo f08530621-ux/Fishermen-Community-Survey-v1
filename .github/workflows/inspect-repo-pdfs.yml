@@ -1,0 +1,46 @@
+name: Inspect repository survey PDFs
+
+on:
+  push:
+    branches: [inspect-filled-sample]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render-pdfs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Poppler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+
+      - name: Render both repository PDFs and export geometry
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p pdf-inspection
+          for spec in "source:sample_SD.pdf" "filled:sampleSDfilled.pdf"; do
+            label="${spec%%:*}"
+            file="${spec#*:}"
+            test -s "$file"
+            pdfinfo "$file" > "pdf-inspection/$label-pdfinfo.txt"
+            pdftotext -layout -bbox-layout "$file" "pdf-inspection/$label-text.html"
+            pdftoppm -png -r 135 "$file" "pdf-inspection/$label-page"
+          done
+          ls -lh pdf-inspection
+          cat pdf-inspection/source-pdfinfo.txt
+          cat pdf-inspection/filled-pdfinfo.txt
+
+      - name: Upload rendered PDF inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: repository-pdf-visual-inspection
+          path: pdf-inspection/
+          if-no-files-found: error
+          retention-days: 5
