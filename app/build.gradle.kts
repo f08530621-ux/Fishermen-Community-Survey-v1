@@ -42,6 +42,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.documentfile:documentfile:1.1.0")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
     val cameraX = "1.6.2"
     implementation("androidx.camera:camera-core:$cameraX")

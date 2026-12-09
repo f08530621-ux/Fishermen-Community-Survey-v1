@@ -213,8 +213,21 @@ private fun SurveyApplication() {
                 }
                 val suggested = DocumentStore.suggestedName(context, name)
                 DocumentStore.addGenerated(context, generated, suggested)
+
+                // Publish a device copy automatically; the preview still uses the private working file.
+                val deviceSave = withContext(Dispatchers.IO) {
+                    runCatching { DocumentStore.saveToDownloads(context, generated, suggested) }
+                }
+                val saved = deviceSave.getOrNull()
+                if (saved != null) {
+                    DocumentStore.markSaved(context, generated.absolutePath, saved.fileName, saved.uri)
+                    pdfFileName = saved.fileName
+                    saveMessage = "Saved to ${DocumentStore.automaticSaveLocation()} as ${saved.fileName}"
+                } else {
+                    pdfFileName = suggested
+                    saveMessage = "PDF created in app storage, but automatic device saving failed: ${deviceSave.exceptionOrNull()?.message ?: "Unknown storage error"}"
+                }
                 pdfFile = generated
-                pdfFileName = suggested
                 screen = AppScreen.PREVIEW
             } catch (error: Exception) {
                 validationMessage = error.message ?: "PDF generation failed. Check the completed form and captured signatures."
