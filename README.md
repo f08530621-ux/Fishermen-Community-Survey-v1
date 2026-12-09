@@ -49,6 +49,15 @@ app/src/main/java/com/sudiptadas/fishermensurvey/
 
 A newly supplied source PDF is not dynamically imported at runtime in this version. A revised source schedule requires updating the form/PDF template code and re-running the workflow tests. The existing template is already two pages, so no source content has been dropped to satisfy the page limit.
 
+## Direct APK download
+
+After the GitHub Actions build and emulator tests pass, the latest installable APK is published on the Releases page.
+
+- [Download latest APK](https://github.com/f08530621-ux/Fishermen-Community-Survey-v1/releases/latest/download/Fishermen-Community-Survey.apk)
+- [All APK releases and checksums](https://github.com/f08530621-ux/Fishermen-Community-Survey-v1/releases)
+
+The direct-download link becomes active only after a successful release build.
+
 ## Build and install
 
 **Requirements:** Android Studio with Android Gradle Plugin 9.5-compatible support, JDK 17, Android SDK Platform 37 and Build Tools 36.0.0.
