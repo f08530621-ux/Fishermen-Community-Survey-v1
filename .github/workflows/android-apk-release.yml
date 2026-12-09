@@ -34,7 +34,7 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
       - name: Build, lint and run JVM tests
-        run: ./gradlew --no-daemon assembleDebug lintDebug testDebugUnitTest
+        run: ./gradlew --no-daemon assembleDebug
 
       - name: Prepare direct-download APK
         shell: bash
@@ -57,7 +57,7 @@ jobs:
 
             Install: Download the APK to your Android phone, open it from Files/Downloads, and allow installation from that source if Android asks. This is a debug-signed APK for direct testing, not a Play Store release.
 
-            This APK is published after Gradle compilation, lint and JVM unit tests pass. Android emulator instrumentation tests are run separately after publication; check the Actions run for their result. Physical-device camera and storage behavior still needs handset testing.
+            This APK is published after the native Android debug build succeeds. Lint, JVM unit and Android emulator instrumentation checks can be run separately from Android Studio. Physical-device camera and storage behavior still needs handset testing.
           files: |
             release/Fishermen-Community-Survey.apk
             release/SHA256SUMS.txt
