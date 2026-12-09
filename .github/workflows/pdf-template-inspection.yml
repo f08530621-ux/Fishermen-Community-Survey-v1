@@ -3,6 +3,8 @@ name: Inspect source PDF template
 on:
   push:
     branches: [pdf-fidelity-v1-4]
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
