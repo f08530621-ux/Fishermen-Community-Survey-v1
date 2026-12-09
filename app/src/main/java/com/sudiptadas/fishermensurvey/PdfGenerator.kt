@@ -21,7 +21,7 @@ import kotlin.math.min
  * Coordinates are calibrated from sampleSDfilled.pdf in PDF top-left points.
  */
 object PdfGenerator {
-    private const val VALUE_BLUE = 0xFF174C86.toInt()
+    private val VALUE_BLUE = 0xFF174C86.toInt()
     private const val VALUE_SIZE = 7.65f
     private const val MIN_VALUE_SIZE = 5.4f
 
