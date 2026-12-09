@@ -465,7 +465,6 @@ private fun HomeScreen(
                             lineHeight = 19.sp
                         )
                     }
-                }
                 Button(
                     onClick = onCreate,
                     modifier = Modifier.fillMaxWidth().height(54.dp),
