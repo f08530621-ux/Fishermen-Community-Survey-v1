@@ -2,7 +2,7 @@ name: Inspect source PDF template
 
 on:
   push:
-    branches: [pdf-fidelity-v1-4]
+    branches: [pdf-fidelity-v1-4, pdf-fidelity-calibration]
   pull_request:
     branches: [main]
 
