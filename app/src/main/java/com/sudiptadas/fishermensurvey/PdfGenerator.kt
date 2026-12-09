@@ -244,9 +244,9 @@ object PdfGenerator {
         val motorY = floatArrayOf(643.95f, 659.91f, 675.87f, 691.71f)
         for (i in 1..4) {
             val y = boatRows[i - 1]
-            text(c, f.v("boat_" + i + "_owned"), 220f, y, 75f, 7.35f, Align.CENTER)
-            text(c, f.v("boat_" + i + "_hired"), 295f, y, 100f, 7.35f, Align.CENTER)
-            text(c, f.v("boat_" + i + "_length"), 395f, y, 80f, 7.35f, Align.CENTER)
+            text(c, f.v("boat_" + i + "_owned"), 223.36f, y, 70.36f, 7.35f, Align.CENTER)
+            text(c, f.v("boat_" + i + "_hired"), 293.72f, y, 98.09f, 7.35f, Align.CENTER)
+            text(c, f.v("boat_" + i + "_length"), 391.81f, y, 69.83f, 7.35f, Align.CENTER)
             choice(c, f, "boat_" + i + "_motorized", listOf(
                 opt(479.86f, motorY[i - 1], "yes"),
                 opt(509.02f, motorY[i - 1], "no")
