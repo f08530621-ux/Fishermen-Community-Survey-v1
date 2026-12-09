@@ -45,15 +45,6 @@ jobs:
           test -s release/Fishermen-Community-Survey.apk
           sha256sum release/Fishermen-Community-Survey.apk | tee release/SHA256SUMS.txt
 
-      - name: Run PDF and signature tests on Android emulator
-        continue-on-error: true
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 36
-          arch: x86_64
-          profile: pixel_2
-          script: timeout 15m ./gradlew --no-daemon connectedDebugAndroidTest
-
       - name: Publish GitHub Release with APK
         uses: softprops/action-gh-release@v2
         with:
@@ -75,3 +66,12 @@ jobs:
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Run PDF and signature tests on Android emulator
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          profile: pixel_2
+          script: timeout 15m ./gradlew --no-daemon connectedDebugAndroidTest
