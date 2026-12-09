@@ -60,7 +60,7 @@ The direct-download link becomes active only after a successful release build.
 
 ## Build and install
 
-**Requirements:** Android Studio with Android Gradle Plugin 9.5-compatible support, JDK 17, Android SDK Platform 37 and Build Tools 36.0.0.
+**Requirements:** Android Studio with Android Gradle Plugin 9.5-compatible support, JDK 17, Android SDK Platform 36 and Build Tools 36.0.0.
 
 Open this repository folder in Android Studio and allow Gradle sync to finish. The included `gradlew` / `gradlew.bat` scripts bootstrap the pinned Gradle 9.6.0 distribution on first use.
 
@@ -94,7 +94,7 @@ Or copy `app-debug.apk` to the Android phone and open it to install (Android may
 
 An Android instrumentation test is included at `app/src/androidTest/java/com/sudiptadas/fishermensurvey/SurveyWorkflowInstrumentedTest.kt`. It checks signature-image cropping using a synthetic ink stroke and verifies that PDF generation renders exactly two pages.
 
-Run the checks from Android Studio or a command line with Android SDK Platform 37 installed:
+Run the checks from Android Studio or a command line with Android SDK Platform 36 installed:
 
 ```bash
 ./gradlew assembleDebug

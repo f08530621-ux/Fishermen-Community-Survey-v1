@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.sudiptadas.fishermensurvey"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.sudiptadas.fishermensurvey"
