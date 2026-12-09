@@ -178,9 +178,9 @@ object PdfGenerator {
         choice(c, f, "education", listOf(
             opt(109.22f, 191.23f, "illiterate"),
             opt(156.62f, 191.23f, "primary", "primary (1–4)", "primary (1-4)"),
-            opt(224.93f, 191.23f, "upper pri.", "upper pri", "upper primary"),
-            opt(302.59f, 191.23f, "secondary"),
-            opt(386.59f, 191.23f, "h.s.", "hs", "higher secondary"),
+            opt(224.93f, 191.23f, "upper pri.", "upper pri", "upper primary", "upper pri. (5–8)", "upper pri. (5-8)"),
+            opt(302.59f, 191.23f, "secondary", "secondary (9–10)", "secondary (9-10)"),
+            opt(386.59f, 191.23f, "h.s.", "hs", "higher secondary", "h.s. (11–12)", "h.s. (11-12)"),
             opt(449.26f, 191.23f, "college/degree", "college", "degree")
         ))
         choice(c, f, "family_type", listOf(
@@ -370,7 +370,7 @@ object PdfGenerator {
             opt(489.0f, 447.12f, "yes"), opt(505.0f, 447.12f, "no")
         ))
         choice(c, f, "toilet", listOf(
-            opt(327.0f, 464.44f, "yes"), opt(343.0f, 464.44f, "no")
+            opt(327.0f, 464.44f, "yes"), opt(341.16f, 464.44f, "no")
         ))
         multi(c, f, "schemes", listOf(
             opt(137.30f, 477.72f, "pmmsy"),
