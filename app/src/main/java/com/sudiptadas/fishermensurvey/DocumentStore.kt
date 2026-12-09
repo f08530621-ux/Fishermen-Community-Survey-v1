@@ -127,6 +127,13 @@ object DocumentStore {
         return SavedDocument(name, Uri.fromFile(destination))
     }
 
+    fun automaticSaveLocation(): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            "Downloads / $DOWNLOADS_SUBFOLDER"
+        } else {
+            "App Documents / $DOWNLOADS_SUBFOLDER"
+        }
+
     fun saveFolder(context: Context, uri: Uri) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_FOLDER, uri.toString()).apply()
     }
