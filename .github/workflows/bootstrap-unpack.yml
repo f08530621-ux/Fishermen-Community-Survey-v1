@@ -1,0 +1,39 @@
+name: Bootstrap native Android project
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".bootstrap/part*"
+      - ".github/workflows/bootstrap-unpack.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  unpack-and-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Verify and unpack project source
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat .bootstrap/part* > /tmp/fishermen-source.tar.xz.b64
+          test "$(wc -c < /tmp/fishermen-source.tar.xz.b64 | tr -d ' ')" = "33324"
+          base64 --decode /tmp/fishermen-source.tar.xz.b64 > /tmp/fishermen-source.tar.xz
+          echo "d907939444a716360e5fd44aa570c704df958a88e52ac447b999f87e21e94edf  /tmp/fishermen-source.tar.xz" | sha256sum --check
+          mkdir -p /tmp/fishermen-extracted
+          tar -xJf /tmp/fishermen-source.tar.xz -C /tmp/fishermen-extracted
+          cp -a /tmp/fishermen-extracted/fishermen-android/. .
+          rm -rf .bootstrap
+          rm -f .github/workflows/bootstrap-unpack.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add native Android fishermen survey application"
+          git push origin HEAD:main
