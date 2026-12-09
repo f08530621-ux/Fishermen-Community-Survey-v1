@@ -1,5 +1,14 @@
 # Fishermen Community Survey — Native Android App
 
+## Version 1.2.0 update
+
+- Updated launcher icon with the supplied Socio-Economic Survey artwork; the same artwork appears only on the startup splash screen inside the app.
+- Added signature image selection from the device gallery as an alternative to the CameraX capture flow.
+- Added manual crop controls for the cleaned signature (left, right, top and bottom) with apply/reset actions; the generated signature remains based on the user's real image.
+- District defaults to **Purba Medinipur** for each new survey and remains editable.
+- Removed visible "OFFLINE" status badges and labels.
+- App version: 1.2.0 (version code 3).
+
 ## Interface refresh — version 1.1
 
 The Android interface now uses the supplied survey logo and a coordinated navy, blue, cyan and gold visual theme. The home screen provides a clear create-survey action, local document count, storage destination and offline/privacy information. Questionnaire sections and household-member entries use collapsible cards so the form is easier to navigate on a phone without removing source fields. Camera capture, signature review and PDF preview have consistent headers, clearer states and larger touch targets. PDF content remains the original monochrome two-page layout.

@@ -5,7 +5,7 @@
         android:icon="@drawable/ic_survey_logo"
         android:roundIcon="@drawable/ic_survey_logo"
         android:allowBackup="false"
-        android:label="Fishermen Survey"
+        android:label="Socio-Economic Survey"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
         <activity android:name=".MainActivity" android:exported="true">

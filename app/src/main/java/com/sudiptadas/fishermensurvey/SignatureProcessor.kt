@@ -126,6 +126,24 @@ object SignatureProcessor {
         return output
     }
 
+    /** Crop the already-cleaned signature with user-adjustable normalized edge insets. */
+    fun crop(
+        source: Bitmap,
+        leftInset: Float,
+        topInset: Float,
+        rightInset: Float,
+        bottomInset: Float
+    ): Bitmap {
+        val left = (source.width * leftInset.coerceIn(0f, 0.45f)).toInt().coerceIn(0, source.width - 2)
+        val top = (source.height * topInset.coerceIn(0f, 0.45f)).toInt().coerceIn(0, source.height - 2)
+        val right = (source.width * (1f - rightInset.coerceIn(0f, 0.45f))).toInt().coerceIn(left + 2, source.width)
+        val bottom = (source.height * (1f - bottomInset.coerceIn(0f, 0.45f))).toInt().coerceIn(top + 2, source.height)
+        require(right - left >= 8 && bottom - top >= 8) {
+            "The crop area is too small. Widen the crop box and try again."
+        }
+        return Bitmap.createBitmap(source, left, top, right - left, bottom - top)
+    }
+
     fun savePng(bitmap: Bitmap, destination: File): File {
         destination.parentFile?.mkdirs()
         FileOutputStream(destination).use { stream ->

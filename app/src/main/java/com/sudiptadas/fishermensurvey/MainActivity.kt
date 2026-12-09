@@ -46,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -95,15 +96,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class AppScreen { HOME, FORM, CAMERA, REVIEW, PREVIEW, HISTORY, SETTINGS }
+private enum class AppScreen { SPLASH, HOME, FORM, CAMERA, REVIEW, PREVIEW, HISTORY, SETTINGS }
 private enum class FolderPickPurpose { SAVE_NOW, SETTINGS }
 
 @Composable
 private fun SurveyApplication() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val fields = remember { mutableStateMapOf<String, String>() }
-    var screen by remember { mutableStateOf(AppScreen.HOME) }
+    val fields = remember { mutableStateMapOf<String, String>().apply { put("district", "Purba Medinipur") } }
+    var screen by remember { mutableStateOf(AppScreen.SPLASH) }
     var captureRole by remember { mutableStateOf("Respondent") }
     var capturedImage by remember { mutableStateOf<File?>(null) }
     var respondentSignature by remember { mutableStateOf("") }
@@ -115,6 +116,23 @@ private fun SurveyApplication() {
     var validationMessage by remember { mutableStateOf<String?>(null) }
     var saveMessage by remember { mutableStateOf<String?>(null) }
     var folderPickPurpose by remember { mutableStateOf(FolderPickPurpose.SETTINGS) }
+
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1100)
+        if (screen == AppScreen.SPLASH) screen = AppScreen.HOME
+    }
+
+    fun resetSurveyForm() {
+        fields.clear()
+        fields["district"] = "Purba Medinipur"
+        respondentSignature = ""
+        investigatorSignature = ""
+        capturedImage = null
+        pdfFile = null
+        pdfFileName = ""
+        validationMessage = null
+        saveMessage = null
+    }
 
     fun saveToFolder(uri: android.net.Uri) {
         val currentPdf = pdfFile ?: return
@@ -159,10 +177,11 @@ private fun SurveyApplication() {
             AppScreen.FORM, AppScreen.HISTORY, AppScreen.SETTINGS -> AppScreen.HOME
             AppScreen.CAMERA, AppScreen.REVIEW, AppScreen.PREVIEW -> AppScreen.FORM
             AppScreen.HOME -> AppScreen.HOME
+            AppScreen.SPLASH -> AppScreen.SPLASH
         }
     }
 
-    BackHandler(enabled = screen != AppScreen.HOME) { navigateBack() }
+    BackHandler(enabled = screen != AppScreen.HOME && screen != AppScreen.SPLASH) { navigateBack() }
 
     fun beginCapture(role: String) {
         captureRole = role
@@ -224,11 +243,12 @@ private fun SurveyApplication() {
             error = Color(0xFFB42318)
         )
     ) {
-        Surface(Modifier.fillMaxSize(), color = AppBackground) {
+        Surface(Modifier.fillMaxSize(), color = if (screen == AppScreen.SPLASH) Navy else AppBackground) {
             Column(Modifier.fillMaxSize()) {
-                if (screen != AppScreen.HOME) {
+                if (screen != AppScreen.HOME && screen != AppScreen.SPLASH) {
                     AppTopBar(
                         title = when (screen) {
+                            AppScreen.SPLASH -> "Fishermen Community Survey"
                             AppScreen.FORM -> "New survey"
                             AppScreen.CAMERA -> "Signature camera"
                             AppScreen.REVIEW -> "Review signature"
@@ -242,8 +262,9 @@ private fun SurveyApplication() {
                             AppScreen.CAMERA, AppScreen.REVIEW -> captureRole + " sign-off"
                             AppScreen.PREVIEW -> "Two-page document"
                             AppScreen.HISTORY -> "On this device"
-                            AppScreen.SETTINGS -> "Offline storage"
-                            AppScreen.HOME -> "Offline survey workspace"
+                            AppScreen.SETTINGS -> "Save preferences"
+                            AppScreen.HOME -> "Survey workspace"
+                            AppScreen.SPLASH -> ""
                         },
                         onBack = ::navigateBack
                     )
@@ -252,18 +273,12 @@ private fun SurveyApplication() {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     Crossfade(targetState = screen, label = "app-screen") { activeScreen ->
                         when (activeScreen) {
+                            AppScreen.SPLASH -> SplashScreen()
                             AppScreen.HOME -> HomeScreen(
                                 documentCount = DocumentStore.history(context).size,
                                 folderName = DocumentStore.folderDisplayName(context),
                                 onCreate = {
-                                    fields.clear()
-                                    respondentSignature = ""
-                                    investigatorSignature = ""
-                                    capturedImage = null
-                                    pdfFile = null
-                                    pdfFileName = ""
-                                    validationMessage = null
-                                    saveMessage = null
+                                    resetSurveyForm()
                                     screen = AppScreen.FORM
                                 },
                                 onHistory = { screen = AppScreen.HISTORY },
@@ -335,13 +350,7 @@ private fun SurveyApplication() {
                             AppScreen.HISTORY -> HistoryScreen(
                                 records = DocumentStore.history(context),
                                 onCreateNew = {
-                                    fields.clear()
-                                    respondentSignature = ""
-                                    investigatorSignature = ""
-                                    pdfFile = null
-                                    pdfFileName = ""
-                                    validationMessage = null
-                                    saveMessage = null
+                                    resetSurveyForm()
                                     screen = AppScreen.FORM
                                 },
                                 onOpen = { record ->
@@ -368,9 +377,24 @@ private fun SurveyApplication() {
                     }
                 }
 
-                FooterCredit()
+                if (screen != AppScreen.SPLASH) FooterCredit()
             }
         }
+    }
+}
+
+@Composable
+private fun SplashScreen() {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Navy),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_survey_logo),
+            contentDescription = "Fishermen Community Survey",
+            modifier = Modifier.size(248.dp),
+            contentScale = ContentScale.Fit
+        )
     }
 }
 
@@ -384,26 +408,10 @@ private fun AppTopBar(title: String, subtitle: String, onBack: () -> Unit) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = "Go back", tint = Color.White)
             }
-            Image(
-                painter = painterResource(R.drawable.ic_survey_logo),
-                contentDescription = "Fishermen Survey logo",
-                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)),
-                contentScale = ContentScale.Crop
-            )
-            Spacer(Modifier.width(11.dp))
+            Spacer(Modifier.width(4.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Text(subtitle, color = Color.White.copy(alpha = .72f), style = MaterialTheme.typography.labelSmall)
-            }
-            Surface(color = Color.White.copy(alpha = .12f), shape = CircleShape) {
-                Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Icon(Icons.Filled.WifiOff, contentDescription = null, tint = Cyan, modifier = Modifier.size(13.dp))
-                    Text("OFFLINE", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
-                }
             }
         }
     }
@@ -421,20 +429,9 @@ private fun HomeScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 17.dp),
         verticalArrangement = Arrangement.spacedBy(17.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Image(
-                painter = painterResource(R.drawable.ic_survey_logo),
-                contentDescription = "Fishermen Survey logo",
-                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(17.dp)),
-                contentScale = ContentScale.Crop
-            )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("FISHERMEN COMMUNITY", color = AccentBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                Text("Survey workspace", color = Navy, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            }
-            Surface(color = Color(0xFFE2F8F6), shape = CircleShape) {
-                Text("OFFLINE", color = Color(0xFF087E79), modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("SOCIO-ECONOMIC SURVEY", color = AccentBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+            Text("Survey workspace", color = Navy, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
 
         Box(
@@ -443,8 +440,7 @@ private fun HomeScreen(
                 .background(Brush.linearGradient(listOf(Navy, DeepBlue, Color(0xFF1267BD))))
         ) {
             Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Surface(color = Color.White.copy(alpha = .12f), shape = CircleShape) {
                             Text(
                                 "FIELD DATA · PDF GENERATOR",
@@ -469,13 +465,6 @@ private fun HomeScreen(
                             lineHeight = 19.sp
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Image(
-                        painter = painterResource(R.drawable.ic_survey_logo),
-                        contentDescription = null,
-                        modifier = Modifier.size(88.dp).clip(RoundedCornerShape(21.dp)),
-                        contentScale = ContentScale.Crop
-                    )
                 }
                 Button(
                     onClick = onCreate,
@@ -729,11 +718,6 @@ private fun EmptyStateCard(title: String, description: String, actionLabel: Stri
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Image(
-                painter = painterResource(R.drawable.ic_survey_logo),
-                contentDescription = null,
-                modifier = Modifier.size(78.dp).clip(RoundedCornerShape(20.dp))
-            )
             Text(title, color = Navy, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(description, color = MutedText, style = MaterialTheme.typography.bodyMedium, lineHeight = 19.sp)
             OutlinedButton(onClick = onAction, shape = RoundedCornerShape(14.dp)) { Text(actionLabel) }

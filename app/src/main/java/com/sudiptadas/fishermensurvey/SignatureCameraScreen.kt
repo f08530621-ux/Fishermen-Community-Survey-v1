@@ -2,6 +2,7 @@ package com.sudiptadas.fishermensurvey
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.Surface
@@ -25,8 +26,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -40,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -85,9 +90,32 @@ fun SignatureCameraScreen(
     DisposableEffect(Unit) {
         onDispose { providerRef?.unbindAll() }
     }
+    val scope = rememberCoroutineScope()
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasPermission = granted
         permissionDenied = !granted
+    }
+    val galleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null && !capturing) {
+            capturing = true
+            cameraError = null
+            scope.launch {
+                try {
+                    val selectedFile = withContext(Dispatchers.IO) {
+                        val destination = File(context.cacheDir, "signature_gallery_${System.currentTimeMillis()}.image")
+                        val input = context.contentResolver.openInputStream(uri)
+                            ?: throw IllegalStateException("The selected image could not be opened.")
+                        input.use { source -> destination.outputStream().use { output -> source.copyTo(output) } }
+                        destination
+                    }
+                    onCaptured(selectedFile)
+                } catch (error: Exception) {
+                    cameraError = error.message ?: "Could not load the selected image."
+                } finally {
+                    capturing = false
+                }
+            }
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -184,6 +212,16 @@ fun SignatureCameraScreen(
                 }
             }
         }
+        OutlinedButton(
+            onClick = { galleryPicker.launch(arrayOf("image/*")) },
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            enabled = !capturing,
+            shape = RoundedCornerShape(15.dp)
+        ) {
+            Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(if (capturing) "Loading image…" else "Choose signature from gallery")
+        }
     }
 }
 
@@ -197,8 +235,13 @@ fun SignatureReviewScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var originalBitmap by remember(capturedFile) { mutableStateOf<android.graphics.Bitmap?>(null) }
     var bitmap by remember(capturedFile) { mutableStateOf<android.graphics.Bitmap?>(null) }
     var sensitivity by remember(capturedFile) { mutableStateOf(0f) }
+    var cropLeft by remember(capturedFile) { mutableStateOf(0f) }
+    var cropTop by remember(capturedFile) { mutableStateOf(0f) }
+    var cropRight by remember(capturedFile) { mutableStateOf(0f) }
+    var cropBottom by remember(capturedFile) { mutableStateOf(0f) }
     var busy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -210,7 +253,12 @@ fun SignatureReviewScreen(
         scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) { SignatureProcessor.decodeAndProcess(capturedFile, sensitivity.toInt()) }
+                originalBitmap = result
                 bitmap = result
+                cropLeft = 0f
+                cropTop = 0f
+                cropRight = 0f
+                cropBottom = 0f
             } catch (error: Exception) {
                 message = error.message ?: "Signature processing failed. Retake the photo."
             } finally {
@@ -220,20 +268,23 @@ fun SignatureReviewScreen(
     }
 
     LaunchedEffect(capturedFile) { process() }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Color(0xFF16834A), modifier = Modifier.size(22.dp))
             Text("Review cleaned signature", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
         Text("Confirm that the processed image remains a genuine representation of the paper signature. Retake it if any stroke has been lost or altered.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 18.sp)
         if (busy) {
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(12.dp))
             CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
             Text("Processing signature…", modifier = Modifier.align(Alignment.CenterHorizontally))
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(12.dp))
         } else if (bitmap != null) {
             Card(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().height(170.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 shape = RoundedCornerShape(22.dp)
@@ -245,16 +296,55 @@ fun SignatureReviewScreen(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Cleanup sensitivity", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(12.dp))
                 Text(sensitivity.toInt().toString(), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
             }
             Slider(value = sensitivity, onValueChange = { sensitivity = it }, valueRange = -15f..15f, steps = 29)
-            OutlinedButton(onClick = { process() }, modifier = Modifier.fillMaxWidth(), enabled = !saving, shape = RoundedCornerShape(14.dp)) { Text("Apply adjustment") }
+            OutlinedButton(onClick = { process() }, modifier = Modifier.fillMaxWidth(), enabled = !saving, shape = RoundedCornerShape(14.dp)) { Text("Apply contrast adjustment") }
+            Text("Crop signature", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("Trim unwanted edges, then apply the crop. You can reset it at any time.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CropEdgeControl("Left", cropLeft, { cropLeft = it }, Modifier.weight(1f))
+                CropEdgeControl("Right", cropRight, { cropRight = it }, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CropEdgeControl("Top", cropTop, { cropTop = it }, Modifier.weight(1f))
+                CropEdgeControl("Bottom", cropBottom, { cropBottom = it }, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        cropLeft = 0f
+                        cropTop = 0f
+                        cropRight = 0f
+                        cropBottom = 0f
+                        bitmap = originalBitmap
+                    },
+                    modifier = Modifier.weight(1f),
+                    enabled = !busy && !saving,
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text("Reset crop") }
+                Button(
+                    onClick = {
+                        val source = originalBitmap ?: return@Button
+                        try {
+                            bitmap = SignatureProcessor.crop(source, cropLeft, cropTop, cropRight, cropBottom)
+                            message = null
+                        } catch (error: Exception) {
+                            message = error.message ?: "Adjust the crop edges and try again."
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    enabled = !busy && !saving && originalBitmap != null,
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text("Apply crop") }
+            }
+
         } else {
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(12.dp))
             Text(message ?: "No signature preview available.", color = MaterialTheme.colorScheme.error)
             Button(onClick = onRetake, modifier = Modifier.fillMaxWidth()) { Text("Retake photo") }
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(12.dp))
         }
         if (message != null && bitmap != null) Text(message!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -266,14 +356,21 @@ fun SignatureReviewScreen(
             ) { Text("Retake") }
             Button(
                 onClick = {
-                    val current = bitmap ?: return@Button
+                    val source = originalBitmap ?: return@Button
                     if (saving) return@Button
                     saving = true
                     val directory = File(context.filesDir, "signatures").apply { mkdirs() }
                     val saved = File(directory, "${roleLabel.lowercase().replace(' ', '_')}_${System.currentTimeMillis()}.png")
                     scope.launch {
                         try {
-                            withContext(Dispatchers.IO) { SignatureProcessor.savePng(current, saved) }
+                            withContext(Dispatchers.IO) {
+                                val finalBitmap = SignatureProcessor.crop(source, cropLeft, cropTop, cropRight, cropBottom)
+                                try {
+                                    SignatureProcessor.savePng(finalBitmap, saved)
+                                } finally {
+                                    finalBitmap.recycle()
+                                }
+                            }
                             onAccept(saved.absolutePath)
                         } catch (error: Exception) {
                             message = error.message ?: "Could not save the cleaned signature."
@@ -283,12 +380,30 @@ fun SignatureReviewScreen(
                     }
                 },
                 modifier = Modifier.weight(1f).height(52.dp),
-                enabled = bitmap != null && !busy && !saving,
+                enabled = originalBitmap != null && !busy && !saving,
                 shape = RoundedCornerShape(15.dp)
             ) {
                 if (saving) CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                 else Text("Use signature", fontWeight = FontWeight.Bold)
             }
         }
+    }
+}
+
+
+@Composable
+private fun CropEdgeControl(
+    label: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text("${(value * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        }
+        Slider(value = value, onValueChange = onValueChange, valueRange = 0f..0.35f, steps = 13)
     }
 }

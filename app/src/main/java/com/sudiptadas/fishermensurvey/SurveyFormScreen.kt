@@ -78,7 +78,7 @@ fun SurveyFormScreen(
             shape = RoundedCornerShape(22.dp)
         ) {
             Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("QUESTIONNAIRE · OFFLINE", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                Text("QUESTIONNAIRE", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
                 Text("Socio-economic survey", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
                 Text("Complete the original schedule section by section. Fields not applicable to the respondent may remain blank.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, lineHeight = 18.sp)
                 Text("Required for PDF: respondent name · survey date · both signatures", color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
