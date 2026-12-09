@@ -1,6 +1,21 @@
 package com.sudiptadas.fishermensurvey
 
 import android.Manifest
+import android.graphics.RectF
+import android.graphics.Paint as AndroidPaint
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.abs
+import kotlin.math.min
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Handler
@@ -238,10 +253,7 @@ fun SignatureReviewScreen(
     var originalBitmap by remember(capturedFile) { mutableStateOf<android.graphics.Bitmap?>(null) }
     var bitmap by remember(capturedFile) { mutableStateOf<android.graphics.Bitmap?>(null) }
     var sensitivity by remember(capturedFile) { mutableStateOf(0f) }
-    var cropLeft by remember(capturedFile) { mutableStateOf(0f) }
-    var cropTop by remember(capturedFile) { mutableStateOf(0f) }
-    var cropRight by remember(capturedFile) { mutableStateOf(0f) }
-    var cropBottom by remember(capturedFile) { mutableStateOf(0f) }
+    var cropRect by remember(capturedFile) { mutableStateOf(Rect(0.04f, 0.08f, 0.96f, 0.92f)) }
     var busy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -255,10 +267,7 @@ fun SignatureReviewScreen(
                 val result = withContext(Dispatchers.IO) { SignatureProcessor.decodeAndProcess(capturedFile, sensitivity.toInt()) }
                 originalBitmap = result
                 bitmap = result
-                cropLeft = 0f
-                cropTop = 0f
-                cropRight = 0f
-                cropBottom = 0f
+                cropRect = Rect(0.04f, 0.08f, 0.96f, 0.92f)
             } catch (error: Exception) {
                 message = error.message ?: "Signature processing failed. Retake the photo."
             } finally {
@@ -290,8 +299,13 @@ fun SignatureReviewScreen(
                 shape = RoundedCornerShape(22.dp)
             ) {
                 Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Processed preview", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    Image(bitmap!!.asImageBitmap(), contentDescription = "Processed handwritten signature", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                    Text("Drag the box to move it. Drag any corner or edge to resize.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    ManualSignatureCropEditor(
+                        bitmap = bitmap!!,
+                        cropRect = cropRect,
+                        onCropRectChange = { cropRect = it },
+                        modifier = Modifier.fillMaxWidth().height(205.dp)
+                    )
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -301,43 +315,19 @@ fun SignatureReviewScreen(
             }
             Slider(value = sensitivity, onValueChange = { sensitivity = it }, valueRange = -15f..15f, steps = 29)
             OutlinedButton(onClick = { process() }, modifier = Modifier.fillMaxWidth(), enabled = !saving, shape = RoundedCornerShape(14.dp)) { Text("Apply contrast adjustment") }
-            Text("Crop signature", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Text("Trim unwanted edges, then apply the crop. You can reset it at any time.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CropEdgeControl("Left", cropLeft, { cropLeft = it }, Modifier.weight(1f))
-                CropEdgeControl("Right", cropRight, { cropRight = it }, Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CropEdgeControl("Top", cropTop, { cropTop = it }, Modifier.weight(1f))
-                CropEdgeControl("Bottom", cropBottom, { cropBottom = it }, Modifier.weight(1f))
-            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
-                    onClick = {
-                        cropLeft = 0f
-                        cropTop = 0f
-                        cropRight = 0f
-                        cropBottom = 0f
-                        bitmap = originalBitmap
-                    },
+                    onClick = { cropRect = Rect(0f, 0f, 1f, 1f) },
                     modifier = Modifier.weight(1f),
                     enabled = !busy && !saving,
                     shape = RoundedCornerShape(14.dp)
                 ) { Text("Reset crop") }
-                Button(
-                    onClick = {
-                        val source = originalBitmap ?: return@Button
-                        try {
-                            bitmap = SignatureProcessor.crop(source, cropLeft, cropTop, cropRight, cropBottom)
-                            message = null
-                        } catch (error: Exception) {
-                            message = error.message ?: "Adjust the crop edges and try again."
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                    enabled = !busy && !saving && originalBitmap != null,
-                    shape = RoundedCornerShape(14.dp)
-                ) { Text("Apply crop") }
+                Text(
+                    "Free crop · no fixed aspect ratio",
+                    modifier = Modifier.weight(1f).align(Alignment.CenterVertically),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
         } else {
@@ -364,7 +354,13 @@ fun SignatureReviewScreen(
                     scope.launch {
                         try {
                             withContext(Dispatchers.IO) {
-                                val finalBitmap = SignatureProcessor.crop(source, cropLeft, cropTop, cropRight, cropBottom)
+                                val finalBitmap = SignatureProcessor.crop(
+                                    source,
+                                    cropRect.left,
+                                    cropRect.top,
+                                    1f - cropRect.right,
+                                    1f - cropRect.bottom
+                                )
                                 try {
                                     SignatureProcessor.savePng(finalBitmap, saved)
                                 } finally {
@@ -391,19 +387,200 @@ fun SignatureReviewScreen(
 }
 
 
+ 
+private enum class CropDragMode {
+    NONE, MOVE, NEW, LEFT, RIGHT, TOP, BOTTOM, TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT
+}
+
+/**
+ * Freeform crop editor. The user can move the crop window and resize it from all four
+ * corners or edges. The selected rectangle is stored in normalized bitmap coordinates.
+ */
 @Composable
-private fun CropEdgeControl(
-    label: String,
-    value: Float,
-    onValueChange: (Float) -> Unit,
+private fun ManualSignatureCropEditor(
+    bitmap: android.graphics.Bitmap,
+    cropRect: Rect,
+    onCropRectChange: (Rect) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f))
-            Text("${(value * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+    var imageBounds by remember(bitmap) { mutableStateOf(Rect.Zero) }
+    val latestBounds by rememberUpdatedState(imageBounds)
+    val latestCrop by rememberUpdatedState(cropRect)
+    val latestOnCropChange by rememberUpdatedState(onCropRectChange)
+    val density = LocalDensity.current
+    val handleRadiusPx = with(density) { 27.dp.toPx() }
+    val minimumCropSize = 0.035f
+
+    Canvas(
+        modifier = modifier
+            .onSizeChanged { canvasSize ->
+                val scale = min(
+                    canvasSize.width.toFloat() / bitmap.width.toFloat(),
+                    canvasSize.height.toFloat() / bitmap.height.toFloat()
+                )
+                val imageWidth = bitmap.width * scale
+                val imageHeight = bitmap.height * scale
+                val left = (canvasSize.width - imageWidth) / 2f
+                val top = (canvasSize.height - imageHeight) / 2f
+                imageBounds = Rect(left, top, left + imageWidth, top + imageHeight)
+            }
+            .pointerInput(bitmap) {
+                var mode = CropDragMode.NONE
+                var workingCrop = latestCrop
+                var dragAnchor = Offset.Zero
+                var lastPoint = Offset.Zero
+
+                detectDragGestures(
+                    onDragStart = { point ->
+                        val bounds = latestBounds
+                        if (bounds.width <= 0f || bounds.height <= 0f) return@detectDragGestures
+                        val normalized = Offset(
+                            ((point.x - bounds.left) / bounds.width).coerceIn(0f, 1f),
+                            ((point.y - bounds.top) / bounds.height).coerceIn(0f, 1f)
+                        )
+                        workingCrop = latestCrop
+                        dragAnchor = normalized
+                        lastPoint = normalized
+
+                        val leftPx = bounds.left + workingCrop.left * bounds.width
+                        val rightPx = bounds.left + workingCrop.right * bounds.width
+                        val topPx = bounds.top + workingCrop.top * bounds.height
+                        val bottomPx = bounds.top + workingCrop.bottom * bounds.height
+                        val nearLeft = abs(point.x - leftPx) <= handleRadiusPx
+                        val nearRight = abs(point.x - rightPx) <= handleRadiusPx
+                        val nearTop = abs(point.y - topPx) <= handleRadiusPx
+                        val nearBottom = abs(point.y - bottomPx) <= handleRadiusPx
+
+                        mode = when {
+                            nearLeft && nearTop -> CropDragMode.TOP_LEFT
+                            nearRight && nearTop -> CropDragMode.TOP_RIGHT
+                            nearLeft && nearBottom -> CropDragMode.BOTTOM_LEFT
+                            nearRight && nearBottom -> CropDragMode.BOTTOM_RIGHT
+                            nearLeft && point.y in topPx..bottomPx -> CropDragMode.LEFT
+                            nearRight && point.y in topPx..bottomPx -> CropDragMode.RIGHT
+                            nearTop && point.x in leftPx..rightPx -> CropDragMode.TOP
+                            nearBottom && point.x in leftPx..rightPx -> CropDragMode.BOTTOM
+                            workingCrop.contains(normalized) -> CropDragMode.MOVE
+                            bounds.contains(point) -> CropDragMode.NEW
+                            else -> CropDragMode.NONE
+                        }
+                    },
+                    onDrag = { change, dragAmount ->
+                        if (mode == CropDragMode.NONE) return@detectDragGestures
+                        val bounds = latestBounds
+                        if (bounds.width <= 0f || bounds.height <= 0f) return@detectDragGestures
+                        val dx = dragAmount.x / bounds.width
+                        val dy = dragAmount.y / bounds.height
+                        val currentPoint = Offset(
+                            (lastPoint.x + dx).coerceIn(0f, 1f),
+                            (lastPoint.y + dy).coerceIn(0f, 1f)
+                        )
+                        lastPoint = currentPoint
+                        val c = workingCrop
+
+                        fun makeRect(left: Float, top: Float, right: Float, bottom: Float): Rect {
+                            val l = left.coerceIn(0f, 1f - minimumCropSize)
+                            val t = top.coerceIn(0f, 1f - minimumCropSize)
+                            val r = right.coerceIn(l + minimumCropSize, 1f)
+                            val b = bottom.coerceIn(t + minimumCropSize, 1f)
+                            return Rect(l, t, r, b)
+                        }
+
+                        val next = when (mode) {
+                            CropDragMode.MOVE -> {
+                                val width = c.width
+                                val height = c.height
+                                val left = (c.left + dx).coerceIn(0f, 1f - width)
+                                val top = (c.top + dy).coerceIn(0f, 1f - height)
+                                Rect(left, top, left + width, top + height)
+                            }
+                            CropDragMode.NEW -> {
+                                val left = min(dragAnchor.x, currentPoint.x)
+                                val top = min(dragAnchor.y, currentPoint.y)
+                                val right = maxOf(dragAnchor.x, currentPoint.x)
+                                val bottom = maxOf(dragAnchor.y, currentPoint.y)
+                                makeRect(left, top, right, bottom)
+                            }
+                            CropDragMode.LEFT -> makeRect(min(c.right - minimumCropSize, c.left + dx), c.top, c.right, c.bottom)
+                            CropDragMode.RIGHT -> makeRect(c.left, c.top, maxOf(c.left + minimumCropSize, c.right + dx), c.bottom)
+                            CropDragMode.TOP -> makeRect(c.left, min(c.bottom - minimumCropSize, c.top + dy), c.right, c.bottom)
+                            CropDragMode.BOTTOM -> makeRect(c.left, c.top, c.right, maxOf(c.top + minimumCropSize, c.bottom + dy))
+                            CropDragMode.TOP_LEFT -> makeRect(
+                                min(c.right - minimumCropSize, c.left + dx),
+                                min(c.bottom - minimumCropSize, c.top + dy),
+                                c.right, c.bottom
+                            )
+                            CropDragMode.TOP_RIGHT -> makeRect(
+                                c.left,
+                                min(c.bottom - minimumCropSize, c.top + dy),
+                                maxOf(c.left + minimumCropSize, c.right + dx),
+                                c.bottom
+                            )
+                            CropDragMode.BOTTOM_LEFT -> makeRect(
+                                min(c.right - minimumCropSize, c.left + dx),
+                                c.top,
+                                c.right,
+                                maxOf(c.top + minimumCropSize, c.bottom + dy)
+                            )
+                            CropDragMode.BOTTOM_RIGHT -> makeRect(
+                                c.left, c.top,
+                                maxOf(c.left + minimumCropSize, c.right + dx),
+                                maxOf(c.top + minimumCropSize, c.bottom + dy)
+                            )
+                            CropDragMode.NONE -> c
+                        }
+                        workingCrop = next
+                        latestOnCropChange(next)
+                        change.consume()
+                    },
+                    onDragEnd = { mode = CropDragMode.NONE },
+                    onDragCancel = { mode = CropDragMode.NONE }
+                )
+            }
+    ) {
+        drawRect(Color(0xFFF3F6FA))
+        val bounds = imageBounds
+        if (bounds.width <= 0f || bounds.height <= 0f) return@Canvas
+
+        val destination = RectF(bounds.left, bounds.top, bounds.right, bounds.bottom)
+        drawContext.canvas.nativeCanvas.drawBitmap(
+            bitmap,
+            null,
+            destination,
+            AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG or AndroidPaint.FILTER_BITMAP_FLAG)
+        )
+
+        val crop = Rect(
+            bounds.left + cropRect.left * bounds.width,
+            bounds.top + cropRect.top * bounds.height,
+            bounds.left + cropRect.right * bounds.width,
+            bounds.top + cropRect.bottom * bounds.height
+        )
+        val shade = Color.Black.copy(alpha = 0.58f)
+        drawRect(shade, Offset(bounds.left, bounds.top), Size(bounds.width, crop.top - bounds.top))
+        drawRect(shade, Offset(bounds.left, crop.bottom), Size(bounds.width, bounds.bottom - crop.bottom))
+        drawRect(shade, Offset(bounds.left, crop.top), Size(crop.left - bounds.left, crop.height))
+        drawRect(shade, Offset(crop.right, crop.top), Size(bounds.right - crop.right, crop.height))
+
+        val thirdX1 = crop.left + crop.width / 3f
+        val thirdX2 = crop.left + crop.width * 2f / 3f
+        val thirdY1 = crop.top + crop.height / 3f
+        val thirdY2 = crop.top + crop.height * 2f / 3f
+        val gridColor = Color.White.copy(alpha = 0.52f)
+        drawLine(gridColor, Offset(thirdX1, crop.top), Offset(thirdX1, crop.bottom), 1.dp.toPx())
+        drawLine(gridColor, Offset(thirdX2, crop.top), Offset(thirdX2, crop.bottom), 1.dp.toPx())
+        drawLine(gridColor, Offset(crop.left, thirdY1), Offset(crop.right, thirdY1), 1.dp.toPx())
+        drawLine(gridColor, Offset(crop.left, thirdY2), Offset(crop.right, thirdY2), 1.dp.toPx())
+        drawRect(Color.White, Offset(crop.left, crop.top), Size(crop.width, crop.height), style = Stroke(2.dp.toPx()))
+
+        val handlePoints = listOf(
+            Offset(crop.left, crop.top), Offset((crop.left + crop.right) / 2f, crop.top), Offset(crop.right, crop.top),
+            Offset(crop.left, (crop.top + crop.bottom) / 2f), Offset(crop.right, (crop.top + crop.bottom) / 2f),
+            Offset(crop.left, crop.bottom), Offset((crop.left + crop.right) / 2f, crop.bottom), Offset(crop.right, crop.bottom)
+        )
+        handlePoints.forEach { point ->
+            drawCircle(Color(0xFF061A3C), radius = 10.dp.toPx(), center = point)
+            drawCircle(Color.White, radius = 6.5.dp.toPx(), center = point)
         }
-        Slider(value = value, onValueChange = onValueChange, valueRange = 0f..0.35f, steps = 13)
     }
 }

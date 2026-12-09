@@ -61,4 +61,16 @@ class SurveyWorkflowInstrumentedTest {
         descriptor.use { pfd -> PdfRenderer(pfd).use { renderer -> assertEquals(2, renderer.pageCount) } }
         assertTrue(pdf.length() > 1_000L)
     }
+    @Test
+    fun freeformSignatureCropUsesSelectedRectangle() {
+        val image = Bitmap.createBitmap(400, 100, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.WHITE)
+        }
+        val cropped = SignatureProcessor.crop(image, 0.25f, 0.20f, 0.25f, 0.30f)
+        assertEquals(200, cropped.width)
+        assertEquals(50, cropped.height)
+        cropped.recycle()
+        image.recycle()
+    }
+
 }

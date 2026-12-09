@@ -1,5 +1,9 @@
 # Fishermen Community Survey — Native Android App
 
+## Version 1.3.0 — freeform signature crop
+
+The signature review screen uses a WhatsApp-style freeform crop window. Drag inside the selection to move it; drag any corner or edge handle to resize it; drag outside the selection to draw a new crop rectangle. The crop has no fixed aspect ratio. The selected region is applied to the real captured or gallery-selected signature before insertion into the PDF.
+
 ## Version 1.2.0 update
 
 - Updated launcher icon with the supplied Socio-Economic Survey artwork; the same artwork appears only on the startup splash screen inside the app.
