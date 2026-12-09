@@ -81,9 +81,19 @@ Install from a connected device with USB debugging enabled:
 
 Or copy `app-debug.apk` to the Android phone and open it to install (Android may ask you to allow installation from that source).
 
-## Automated checks
+## Tests and verification
 
-GitHub Actions runs debug assembly, lint, JVM tests, and instrumented tests on an Android emulator. The instrumented tests check that signature cleanup crops a synthetic test stroke and that PDF generation returns exactly two pages. Camera capture itself still needs a physical phone with a working camera and should be checked under real lighting before field use.
+An Android instrumentation test is included at `app/src/androidTest/java/com/sudiptadas/fishermensurvey/SurveyWorkflowInstrumentedTest.kt`. It checks signature-image cropping using a synthetic ink stroke and verifies that PDF generation renders exactly two pages.
+
+Run the checks from Android Studio or a command line with Android SDK Platform 37 installed:
+
+```bash
+./gradlew assembleDebug
+./gradlew lint
+./gradlew connectedDebugAndroidTest
+```
+
+The project source was published to GitHub, but a successful Android Gradle build and emulator/device test have **not yet been verified** in this delivery environment. The connected camera workflow and Android folder picker still require testing on the intended physical phone. Do not use the app for field collection until those checks have passed.
 
 ## Dependencies
 
