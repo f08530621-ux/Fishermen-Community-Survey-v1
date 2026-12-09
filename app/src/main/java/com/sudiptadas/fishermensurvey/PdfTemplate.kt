@@ -3,29 +3,29 @@ package com.sudiptadas.fishermensurvey
 import android.graphics.RectF
 
 /**
- * Geometry used by the existing two-page monochrome questionnaire renderer.
- * Coordinates are PDF points on a 595 x 842 A4 page.
+ * Shared source-template geometry.
  *
- * The original public constants are retained for compatibility with
- * PdfGenerator. Signature rectangles are derived from those same anchors,
- * so the existing renderer and any callers continue to share one geometry.
+ * The original PDF uses a 595.44 x 841.68 point page. Android PdfDocument
+ * accepts integer page dimensions, so the overlay is emitted on 595 x 842;
+ * field anchors themselves use measured source-PDF point coordinates.
  */
 object PdfTemplate {
     const val PAGE_WIDTH = 595
     const val PAGE_HEIGHT = 842
-    const val CONTENT_LEFT = 42f
-    const val CONTENT_WIDTH = 511f
+    const val PAGE_WIDTH_POINTS = 595.44f
+    const val PAGE_HEIGHT_POINTS = 841.68f
 
-    const val SIGNATURE_BOX_TOP = 603f
-    const val SIGNATURE_BOX_BOTTOM = 664f
-    const val RESPONDENT_SIGNATURE_X = 47f
-    const val RESPONDENT_SIGNATURE_Y = 619f
-    const val RESPONDENT_SIGNATURE_WIDTH = 245f
-    const val RESPONDENT_SIGNATURE_HEIGHT = 40f
-    const val INVESTIGATOR_SIGNATURE_X = 302.5f
-    const val INVESTIGATOR_SIGNATURE_Y = 619f
-    const val INVESTIGATOR_SIGNATURE_WIDTH = 245f
-    const val INVESTIGATOR_SIGNATURE_HEIGHT = 40f
+    // Kept for callers that need the overall signature panel bounds.
+    const val SIGNATURE_BOX_TOP = 626.47f
+    const val SIGNATURE_BOX_BOTTOM = 674.59f
+    const val RESPONDENT_SIGNATURE_X = 52f
+    const val RESPONDENT_SIGNATURE_Y = 638f
+    const val RESPONDENT_SIGNATURE_WIDTH = 238f
+    const val RESPONDENT_SIGNATURE_HEIGHT = 24f
+    const val INVESTIGATOR_SIGNATURE_X = 304f
+    const val INVESTIGATOR_SIGNATURE_Y = 638f
+    const val INVESTIGATOR_SIGNATURE_WIDTH = 134f
+    const val INVESTIGATOR_SIGNATURE_HEIGHT = 24f
 
     val RESPONDENT_SIGNATURE_AREA = RectF(
         RESPONDENT_SIGNATURE_X,
