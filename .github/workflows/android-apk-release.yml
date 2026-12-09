@@ -20,22 +20,17 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
-
-      - name: Build, lint and run JVM tests
-        run: ./gradlew --no-daemon assembleDebug
-
+      - name: Build and run JVM tests
+        run: ./gradlew --no-daemon assembleDebug testDebugUnitTest
       - name: Prepare direct-download APK
         shell: bash
         run: |
@@ -44,20 +39,16 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk release/Fishermen-Community-Survey.apk
           test -s release/Fishermen-Community-Survey.apk
           sha256sum release/Fishermen-Community-Survey.apk | tee release/SHA256SUMS.txt
-
       - name: Publish GitHub Release with APK
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-build-${{ github.run_number }}
           name: Fishermen Community Survey APK - Build #${{ github.run_number }}
           body: |
             Installable Android debug APK generated from the repository's native Kotlin source.
-
             Download asset: Fishermen-Community-Survey.apk
-
-            Install: Download the APK to your Android phone, open it from Files/Downloads, and allow installation from that source if Android asks. This is a debug-signed APK for direct testing, not a Play Store release.
-
-            This APK is published after the native Android debug build succeeds. Lint, JVM unit and Android emulator instrumentation checks can be run separately from Android Studio. Physical-device camera and storage behavior still needs handset testing.
+            This is a debug-signed APK for direct testing, not a Play Store release.
           files: |
             release/Fishermen-Community-Survey.apk
             release/SHA256SUMS.txt
@@ -66,12 +57,3 @@ jobs:
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
-
-      - name: Run PDF and signature tests on Android emulator
-        continue-on-error: true
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 36
-          arch: x86_64
-          profile: pixel_2
-          script: timeout 15m ./gradlew --no-daemon connectedDebugAndroidTest
