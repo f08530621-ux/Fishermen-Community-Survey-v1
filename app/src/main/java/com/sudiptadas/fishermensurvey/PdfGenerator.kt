@@ -177,6 +177,7 @@ object PdfGenerator {
         }
         for (index in 1..10) {
             val baseline = 230f + 22f + index * 12.7f - 3.7f
+            fitText(c, index.toString(), xPositions[0] + 4f, baseline, widths[0] - 7f, 6.15f)
             val values = listOf(
                 v(f, "member_${index}_name"),
                 v(f, "member_${index}_relation"),
