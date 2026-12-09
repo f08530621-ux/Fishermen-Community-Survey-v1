@@ -30,6 +30,7 @@ jobs:
           mkdir -p /tmp/fishermen-extracted
           tar -xJf /tmp/fishermen-source.tar.xz -C /tmp/fishermen-extracted
           cp -a /tmp/fishermen-extracted/fishermen-android/. .
+          rm -f .github/workflows/android-ci.yml
           rm -rf .bootstrap
           rm -f .github/workflows/bootstrap-unpack.yml
           git config user.name "github-actions[bot]"
