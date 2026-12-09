@@ -86,7 +86,7 @@ fun PdfPreviewScreen(
                 }
             }
         }
-        Text("Black and white · no watermark · original two-page layout", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Original questionnaire template · two pages · saved automatically on this device", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
             loadingError != null -> Surface(color = Color(0xFFFFEAE8), shape = RoundedCornerShape(14.dp)) {
                 Text(loadingError!!, color = Color(0xFFB42318), modifier = Modifier.padding(13.dp), style = MaterialTheme.typography.bodySmall)
@@ -149,7 +149,7 @@ fun PdfPreviewScreen(
                 else {
                     Icon(Icons.Filled.ArrowDownward, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Save PDF", fontWeight = FontWeight.Bold)
+                    Text("Save a copy", fontWeight = FontWeight.Bold)
                 }
             }
         }
