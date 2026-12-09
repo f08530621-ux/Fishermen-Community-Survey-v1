@@ -1,0 +1,76 @@
+name: Build and publish APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-test-release:
+    name: Build, test and release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-37" "build-tools;36.0.0" "platform-tools"
+
+      - name: Build, lint and run JVM tests
+        run: ./gradlew --no-daemon assembleDebug lintDebug testDebugUnitTest
+
+      - name: Run PDF and signature tests on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          profile: pixel_2
+          script: ./gradlew --no-daemon connectedDebugAndroidTest
+
+      - name: Prepare direct-download APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp app/build/outputs/apk/debug/app-debug.apk release/Fishermen-Community-Survey.apk
+          test -s release/Fishermen-Community-Survey.apk
+          sha256sum release/Fishermen-Community-Survey.apk | tee release/SHA256SUMS.txt
+
+      - name: Publish GitHub Release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-build-${{ github.run_number }}
+          name: Fishermen Community Survey APK - Build #${{ github.run_number }}
+          body: |
+            Installable Android debug APK generated from the repository's native Kotlin source.
+
+            Download asset: Fishermen-Community-Survey.apk
+
+            Install: Download the APK to your Android phone, open it from Files/Downloads, and allow installation from that source if Android asks. This is a debug-signed APK for direct testing, not a Play Store release.
+
+            This release is published only after the configured Gradle, lint, JVM and Android emulator tests pass.
+          files: |
+            release/Fishermen-Community-Survey.apk
+            release/SHA256SUMS.txt
+          draft: false
+          prerelease: false
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
